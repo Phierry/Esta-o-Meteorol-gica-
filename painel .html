@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto UNIP — Estação ambiental</title>
+<style>
+  :root {
+    --bg: #f4f4f1; --card: #ffffff; --border: #e0dfd8;
+    --text: #23231f; --muted: #6d6c66;
+    --accent: #1d9e75; --warn: #ba7517; --danger: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1b19; --card: #252522; --border: #3a3a36; --text: #e8e7e1; --muted: #9c9a92; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px; line-height: 1.5;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+    background: var(--card); border: 1px solid var(--border);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--accent); }
+  .dot.off { background: var(--danger); }
+  .dot.wait { background: var(--warn); }
+
+  .painel-conf { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  .painel-conf summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+  .grid-conf { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 16px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%; padding: 8px 10px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 7px; background: var(--bg); color: var(--text);
+  }
+  .linha-btn { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  button {
+    padding: 9px 18px; font-size: 14px; font-family: inherit; font-weight: 500;
+    border: none; border-radius: 7px; cursor: pointer; background: var(--accent); color: #fff;
+  }
+  button.sec { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .aviso {
+    background: var(--card); border: 1px solid var(--warn); border-left-width: 3px;
+    border-radius: 0 10px 10px 0; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; color: var(--muted);
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card .rot { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .card .val { font-size: 27px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .card .val small { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+  .card.alerta { border-color: var(--warn); }
+
+  .bloco { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 20px; }
+  .bloco h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  #log {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px;
+    max-height: 190px; overflow-y: auto; white-space: pre-wrap; color: var(--muted); margin: 0;
+  }
+  .rodape { font-size: 12px; color: var(--muted); margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Projeto UNIP — Estação ambiental</h1>
+    <span class="pill"><span class="dot" id="dot-broker"></span><span id="txt-broker">desconectado</span></span>
+    <span class="pill"><span class="dot" id="dot-estacao"></span><span id="txt-estacao">estação: —</span></span>
+  </header>
+
+  <div class="aviso">
+    <strong>Broker público de testes.</strong> O test.mosquitto.org não tem senha nem criptografia:
+    qualquer pessoa pode ler estes tópicos e publicar dados falsos neles. Use apenas para testes e demonstrações.
+  </div>
+
+  <details class="painel-conf" id="conf" open>
+    <summary>Configuração da conexão</summary>
+    <div class="grid-conf">
+      <div><label for="host">Endereço do broker</label><input id="host" value="test.mosquitto.org"></div>
+      <div><label for="porta">Porta WebSocket</label><input id="porta" value="8081"></div>
+      <div><label for="proto">Protocolo</label>
+        <select id="proto">
+          <option value="wss">wss — com TLS (porta 8081)</option>
+          <option value="ws">ws — sem TLS (porta 8080)</option>
+        </select>
+      </div>
+      <div><label for="caminho">Caminho</label><input id="caminho" value="/"></div>
+      <div><label for="prefixo">Prefixo dos tópicos</label><input id="prefixo" value="projeto_unip"></div>
+      <div><label for="estacao">ID da estação</label><input id="estacao" value="estacao01"></div>
+      <div><label for="usuario">Usuário (deixe vazio)</label><input id="usuario" autocomplete="off"></div>
+      <div><label for="senha">Senha (deixe vazia)</label><input id="senha" type="password" autocomplete="off"></div>
+    </div>
+    <div class="linha-btn">
+      <button id="btn-conectar">Conectar</button>
+      <button id="btn-desconectar" class="sec" disabled>Desconectar</button>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--text)">
+        <input type="checkbox" id="salvar" style="width:auto" checked> lembrar neste navegador
+      </label>
+    </div>
+  </details>
+
+  <div class="cards">
+    <div class="card"><div class="rot">Temperatura</div><div class="val" id="v-temp">—<small>°C</small></div></div>
+    <div class="card"><div class="rot">Umidade</div><div class="val" id="v-umid">—<small>%</small></div></div>
+    <div class="card"><div class="rot">Pressão</div><div class="val" id="v-pres">—<small>hPa</small></div></div>
+    <div class="card"><div class="rot">Altitude</div><div class="val" id="v-alt">—<small>m</small></div></div>
+    <div class="card"><div class="rot">Luminosidade</div><div class="val" id="v-luz" style="font-size:22px">—</div></div>
+    <div class="card" id="card-ar"><div class="rot">Qualidade do ar</div><div class="val" id="v-ar">—<small>ppm</small></div></div>
+    <div class="card"><div class="rot">Sinal Wi-Fi</div><div class="val" id="v-rssi">—<small>dBm</small></div></div>
+    <div class="card"><div class="rot">Tempo ligado</div><div class="val" id="v-uptime">—</div></div>
+  </div>
+
+  <div class="bloco">
+    <h2>Mensagens recebidas</h2>
+    <pre id="log">Aguardando conexão…</pre>
+  </div>
+
+  <p class="rodape" id="rodape">Nenhuma leitura recebida ainda.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"></script>
+<script>
+let cliente = null;
+let ultimaLeitura = null;
+const el = id => document.getElementById(id);
+
+// ---------- Configuração salva ----------
+const CAMPOS = ['host','porta','proto','caminho','prefixo','estacao','usuario','senha'];
+function carregarConf() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem('painel-unip') || '{}');
+    CAMPOS.forEach(c => { if (salvo[c] !== undefined && salvo[c] !== '') el(c).value = salvo[c]; });
+  } catch (e) {}
+}
+function salvarConf() {
+  if (!el('salvar').checked) return;
+  try {
+    const d = {};
+    CAMPOS.forEach(c => d[c] = el(c).value);
+    localStorage.setItem('painel-unip', JSON.stringify(d));
+  } catch (e) {}
+}
+
+// ---------- Log ----------
+function log(msg) {
+  const hora = new Date().toLocaleTimeString('pt-BR');
+  const pre = el('log');
+  if (pre.textContent.startsWith('Aguardando')) pre.textContent = '';
+  pre.textContent = `[${hora}] ${msg}\n` + pre.textContent;
+  const linhas = pre.textContent.split('\n');
+  if (linhas.length > 120) pre.textContent = linhas.slice(0, 120).join('\n');
+}
+function statusBroker(e, t) { el('dot-broker').className = 'dot ' + e; el('txt-broker').textContent = t; }
+function statusEstacao(e, t) { el('dot-estacao').className = 'dot ' + e; el('txt-estacao').textContent = t; }
+
+// ---------- Exibição ----------
+function fmt(v, casas, sufixo) {
+  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  return Number(v).toFixed(casas) + (sufixo ? `<small>${sufixo}</small>` : '');
+}
+function tempoLigado(s) {
+  if (s === null || s === undefined) return '—';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}min`;
+  return `${m}min`;
+}
+
+function mostrar(d) {
+  ultimaLeitura = new Date();
+  const temp = d.temp_dht ?? d.temp_bmp;   // o BMP280 serve de reserva se o DHT22 falhar
+
+  el('v-temp').innerHTML = fmt(temp, 1, '°C');
+  el('v-umid').innerHTML = fmt(d.umidade, 1, '%');
+  el('v-pres').innerHTML = fmt(d.pressao_hpa, 1, '<br>hPa');
+  el('v-alt').innerHTML  = fmt(d.altitude_m, 0, 'm');
+  el('v-rssi').innerHTML = fmt(d.rssi, 0, 'dBm');
+  el('v-uptime').textContent = tempoLigado(d.uptime_s);
+
+  // LDR digital: só claro ou escuro
+  if (d.ldr_escuro === undefined || d.ldr_escuro === null) el('v-luz').textContent = '—';
+  else el('v-luz').textContent = d.ldr_escuro ? 'Escuro' : 'Claro';
+
+  const cardAr = el('card-ar');
+  cardAr.classList.remove('alerta');
+  if (d.mq_aquecendo) {
+    el('v-ar').innerHTML = '<span style="font-size:20px">aquecendo</span>';
+    cardAr.classList.add('alerta');
+  } else if (d.mq_ppm !== null && d.mq_ppm !== undefined) {
+    el('v-ar').innerHTML = fmt(d.mq_ppm, 0, 'ppm');
+    if (d.mq_ppm > 1200) cardAr.classList.add('alerta');
+  } else if (d.mq_rs_kohm !== null && d.mq_rs_kohm !== undefined) {
+    el('v-ar').innerHTML = fmt(d.mq_rs_kohm, 2, 'kΩ');
+  } else {
+    el('v-ar').innerHTML = '—';
+  }
+
+  atualizarRodape();
+}
+
+function atualizarRodape() {
+  if (!ultimaLeitura) return;
+  const seg = Math.round((Date.now() - ultimaLeitura) / 1000);
+  const quando = seg < 60 ? `há ${seg}s` : `há ${Math.floor(seg / 60)}min`;
+  el('rodape').textContent = `Última leitura: ${ultimaLeitura.toLocaleTimeString('pt-BR')} (${quando}).`;
+}
+setInterval(atualizarRodape, 5000);
+
+// ---------- MQTT ----------
+function conectar() {
+  const host    = el('host').value.trim();
+  const porta   = el('porta').value.trim();
+  const proto   = el('proto').value;
+  const prefixo = el('prefixo').value.trim() || 'projeto_unip';
+  const id      = el('estacao').value.trim() || 'estacao01';
+  let caminho   = el('caminho').value.trim() || '/';
+  if (!caminho.startsWith('/')) caminho = '/' + caminho;
+
+  if (!host) { alert('Informe o endereço do broker.'); return; }
+
+  const url = `${proto}://${host}:${porta}${caminho}`;
+  const opcoes = {
+    clientId: 'painel-' + Math.random().toString(16).slice(2, 10),
+    username: el('usuario').value || undefined,
+    password: el('senha').value || undefined,
+    clean: true, reconnectPeriod: 5000, connectTimeout: 10000
+  };
+
+  log(`Conectando em ${url} …`);
+  statusBroker('wait', 'conectando…');
+  el('btn-conectar').disabled = true;
+  el('btn-desconectar').disabled = false;
+
+  cliente = mqtt.connect(url, opcoes);
+
+  cliente.on('connect', () => {
+    statusBroker('on', 'conectado');
+    log('Conectado ao broker.');
+    salvarConf();
+    el('conf').open = false;
+    [`${prefixo}/${id}/dados`, `${prefixo}/${id}/status`].forEach(t => {
+      cliente.subscribe(t, { qos: 0 }, err => {
+        log(err ? `Erro ao assinar ${t}: ${err.message}` : `Assinado: ${t}`);
+      });
+    });
+  });
+
+  cliente.on('message', (topico, payload) => {
+    const texto = payload.toString();
+    if (topico.endsWith('/status')) {
+      statusEstacao(texto === 'online' ? 'on' : 'off', `estação: ${texto}`);
+      log(`${topico} → ${texto}`);
+      return;
+    }
+    try { mostrar(JSON.parse(texto)); log(`${topico} → ${texto}`); }
+    catch (e) { log(`JSON inválido em ${topico}: ${texto}`); }
+  });
+
+  cliente.on('reconnect', () => statusBroker('wait', 'reconectando…'));
+  cliente.on('offline',   () => statusBroker('off', 'offline'));
+  cliente.on('error', err => { statusBroker('off', 'erro'); log('Erro: ' + err.message); });
+}
+
+function desconectar() {
+  if (cliente) { cliente.end(true); cliente = null; }
+  statusBroker('', 'desconectado');
+  statusEstacao('', 'estação: —');
+  el('btn-conectar').disabled = false;
+  el('btn-desconectar').disabled = true;
+  log('Desconectado.');
+}
+
+el('btn-conectar').addEventListener('click', conectar);
+el('btn-desconectar').addEventListener('click', desconectar);
+carregarConf();
+</script>
+</body>
+</html>
